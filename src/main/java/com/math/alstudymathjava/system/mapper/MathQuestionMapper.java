@@ -1,6 +1,5 @@
 package com.math.alstudymathjava.system.mapper;
 
-
 import com.math.alstudymathjava.system.entity.math.MathQuestion;
 import org.apache.ibatis.annotations.Param;
 
@@ -9,7 +8,7 @@ import java.util.List;
 public interface MathQuestionMapper {
 
     /**
-     * 新增题目
+     * 新增题目（包含题干和 options JSON）
      */
     int insert(MathQuestion question);
 

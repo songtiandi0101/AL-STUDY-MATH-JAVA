@@ -11,54 +11,50 @@
         <result column="has_image" property="hasImage"/>
         <result column="image_path" property="imagePath"/>
         <result column="content" property="content"/>
-        <result column="answer" property="answer"/>
-        <result column="analysis" property="analysis"/>
+        <result column="options" property="options"/> <!-- 新增：映射 JSON 选项字段 -->
         <result column="source" property="source"/>
         <result column="is_published" property="isPublished"/>
         <result column="create_time" property="createTime"/>
         <result column="update_time" property="updateTime"/>
-        <!-- options、kpIds、knowledgePoints、pageNum、pageSize、start 为业务字段，数据库无对应列，不映射 -->
+        <!-- kpIds、knowledgePoints、questionAnalysis、pageNum、pageSize、start 为业务字段，不在此处映射 -->
     </resultMap>
 
     <sql id="Base_Column_List">
         id, question_type, grade, difficulty, has_image, image_path,
-        content, answer, analysis, source, is_published, create_time, update_time
+        content, options, source, is_published, create_time, update_time
     </sql>
 
     <!-- 新增题目 -->
     <insert id="insert" useGeneratedKeys="true" keyProperty="id">
         INSERT INTO math_question
         (
-            question_type,
-            grade,
-            difficulty,
-            has_image,
-            image_path,
-            content,
-            answer,
-            analysis,
-            source,
-            is_published,
-            create_time,
-            update_time
+        question_type,
+        grade,
+        difficulty,
+        has_image,
+        image_path,
+        content,
+        options,  <!-- 新增选项 -->
+        source,
+        is_published,
+        create_time,
+        update_time
         )
         VALUES
-            (
-                #{questionType},
-                #{grade},
-                #{difficulty},
-                #{hasImage},
-                #{imagePath},
-                #{content},
-                #{answer},
-                #{analysis},
-                #{source},
-                #{isPublished},
-                NOW(),
-                NOW()
-            )
+        (
+        #{questionType},
+        #{grade},
+        #{difficulty},
+        #{hasImage},
+        #{imagePath},
+        #{content},
+        #{options}, <!-- 新增选项 -->
+        #{source},
+        #{isPublished},
+        NOW(),
+        NOW()
+        )
     </insert>
-
 
     <!-- 更新题目 -->
     <update id="update">
@@ -70,8 +66,7 @@
             <if test="hasImage != null">has_image = #{hasImage},</if>
             <if test="imagePath != null">image_path = #{imagePath},</if>
             <if test="content != null">content = #{content},</if>
-            <if test="answer != null">answer = #{answer},</if>
-            <if test="analysis != null">analysis = #{analysis},</if>
+            <if test="options != null">options = #{options},</if> <!-- 新增选项 -->
             <if test="source != null">source = #{source},</if>
             <if test="isPublished != null">is_published = #{isPublished},</if>
             <if test="updateTime != null">update_time = #{updateTime},</if>

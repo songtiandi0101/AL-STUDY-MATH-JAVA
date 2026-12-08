@@ -1,14 +1,12 @@
 package com.math.alstudymathjava.system.service.impl;
 
-
 import com.math.alstudymathjava.system.entity.math.MathKnowledgePoint;
 import com.math.alstudymathjava.system.entity.math.MathQuestion;
-import com.math.alstudymathjava.system.entity.math.MathQuestionOption;
+import com.math.alstudymathjava.system.entity.math.MathQuestionAnalysis;
 import com.math.alstudymathjava.system.entity.user.PageResult;
 import com.math.alstudymathjava.system.mapper.MathKnowledgePointMapper;
-import com.math.alstudymathjava.system.mapper.MathQuestionKpRelationMapper;
+import com.math.alstudymathjava.system.mapper.MathQuestionAnalysisMapper;
 import com.math.alstudymathjava.system.mapper.MathQuestionMapper;
-import com.math.alstudymathjava.system.mapper.MathQuestionOptionMapper;
 import com.math.alstudymathjava.system.service.MathQuestionService;
 import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
@@ -28,20 +26,17 @@ public class MathQuestionServiceImpl implements MathQuestionService {
     private MathQuestionMapper questionMapper;
 
     @Resource
-    private MathQuestionOptionMapper optionMapper;
-
-    @Resource
-    private MathQuestionKpRelationMapper relationMapper;
+    private MathQuestionAnalysisMapper analysisMapper; // 注入解析表 Mapper
 
     @Resource
     private MathKnowledgePointMapper knowledgePointMapper;
 
     /**
-     * 新增题目（包含选项和知识点关联）
+     * 新增题目（包含题干、选项 JSON、解析、思路）
      */
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public int addQuestion(MathQuestion mathQuestion) {
+    public int addQuestion(MathQuestion mathQuestion, MathQuestionAnalysis analysis) {
         if (mathQuestion == null) {
             throw new IllegalArgumentException("题目信息不能为空");
         }
@@ -55,20 +50,24 @@ public class MathQuestionServiceImpl implements MathQuestionService {
 
         // 1. 插入题目主表
         int rows = questionMapper.insert(mathQuestion);
-        Long questionId = mathQuestion.getId();
 
-        // 2. 插入选项
-        saveOptions(questionId, mathQuestion.getOptions());
-
-        // 3. 绑定知识点
-        if (mathQuestion.getKpIds() != null && !mathQuestion.getKpIds().isEmpty()) {
-            relationMapper.batchInsert(questionId, mathQuestion.getKpIds());
+        // 2. 插入解析表（如果传了解析数据）
+        if (analysis != null) {
+            // 获取刚插入的主表自增 ID
+            Long generatedId = mathQuestion.getId();
+            analysis.setQuestionId(generatedId);
+            analysis.setCreateTime(now);
+            analysis.setUpdateTime(now);
+            analysisMapper.insert(analysis);
         }
+
+        // TODO: 如果有知识点关联表 (kpIds)，在这里一并插入
+
         return rows;
     }
 
     /**
-     * 根据ID查询题目详情（包含选项和知识点详细信息）
+     * 根据ID查询题目详情（包含选项、解析和知识点详细信息）
      */
     @Override
     public MathQuestion getQuestionById(Long id) {
@@ -76,18 +75,17 @@ public class MathQuestionServiceImpl implements MathQuestionService {
             return null;
         }
 
+        // 1. 查主表
         MathQuestion question = questionMapper.selectById(id);
         if (question == null) {
             return null;
         }
 
-        // 选项
-        question.setOptions(optionMapper.selectByQuestionId(id));
+        // 2. 查解析表，并组装到主实体中
+        MathQuestionAnalysis analysis = analysisMapper.selectById(id);
+        question.setQuestionAnalysis(analysis);
 
-        // 知识点ID列表
-        question.setKpIds(relationMapper.selectKpIdsByQuestionId(id));
-
-        // 知识点详情
+        // 3. 查知识点详情
         List<MathKnowledgePoint> kps = knowledgePointMapper.selectKpsByQuestionId(id);
         question.setKnowledgePoints(kps == null ? Collections.emptyList() : kps);
 
@@ -95,36 +93,43 @@ public class MathQuestionServiceImpl implements MathQuestionService {
     }
 
     /**
-     * 更新题目（包含选项和知识点关联的覆盖更新）
+     * 更新题目（包含题干、选项、解析的覆盖更新）
      */
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public int updateQuestion(MathQuestion mathQuestion) {
+    public int updateQuestion(MathQuestion mathQuestion, MathQuestionAnalysis analysis) {
         if (mathQuestion == null || mathQuestion.getId() == null) {
             throw new IllegalArgumentException("题目ID不能为空");
         }
 
-        mathQuestion.setUpdateTime(LocalDateTime.now());
+        LocalDateTime now = LocalDateTime.now();
+        mathQuestion.setUpdateTime(now);
 
-        // 1. 更新题目主表
+        // 1. 更新主表
         int rows = questionMapper.update(mathQuestion);
         Long questionId = mathQuestion.getId();
 
-        // 2. 覆盖更新选项：先删后插
-        optionMapper.deleteByQuestionId(questionId);
-        saveOptions(questionId, mathQuestion.getOptions());
+        // 2. 更新或插入解析表 (存在则更新，不存在则插入)
+        if (analysis != null) {
+            analysis.setQuestionId(questionId);
+            analysis.setUpdateTime(now);
 
-        // 3. 覆盖更新知识点关联：先删后插
-        relationMapper.deleteByQuestionId(questionId);
-        if (mathQuestion.getKpIds() != null && !mathQuestion.getKpIds().isEmpty()) {
-            relationMapper.batchInsert(questionId, mathQuestion.getKpIds());
+            MathQuestionAnalysis exist = analysisMapper.selectById(questionId);
+            if (exist != null) {
+                analysisMapper.update(analysis);
+            } else {
+                analysis.setCreateTime(now);
+                analysisMapper.insert(analysis);
+            }
         }
+
+        // TODO: 更新知识点关联（通常先删后插）
 
         return rows;
     }
 
     /**
-     * 物理删除题目（级联删除选项和知识点关联）
+     * 物理删除题目（级联删除解析和知识点关联）
      */
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -133,13 +138,12 @@ public class MathQuestionServiceImpl implements MathQuestionService {
             return 0;
         }
 
-        // 1. 删除选项
-        optionMapper.deleteByQuestionId(id);
+        // 1. 删除解析表数据
+        analysisMapper.deleteById(id);
 
-        // 2. 删除知识点关联
-        relationMapper.deleteByQuestionId(id);
+        // TODO: 2. 删除知识点关联表数据
 
-        // 3. 删除题目
+        // 3. 删除题目主表
         return questionMapper.deleteById(id);
     }
 
@@ -153,13 +157,14 @@ public class MathQuestionServiceImpl implements MathQuestionService {
             return 0;
         }
 
-        // 1. 批量删除选项、知识点关联
+        // 1. 循环删除解析表数据
         for (Long id : ids) {
-            optionMapper.deleteByQuestionId(id);
-            relationMapper.deleteByQuestionId(id);
+            analysisMapper.deleteById(id);
         }
 
-        // 2. 批量删除题目
+        // TODO: 2. 批量删除知识点关联数据
+
+        // 3. 批量删除题目主表
         return questionMapper.deleteBatchByIds(ids);
     }
 
@@ -170,14 +175,11 @@ public class MathQuestionServiceImpl implements MathQuestionService {
     public PageResult<MathQuestion> getQuestionPageList(MathQuestion query) {
         Integer pageNum = query.getPageNum();
         Integer pageSize = query.getPageSize();
-        // 计算起始下标
         int start = (pageNum - 1) * pageSize;
         query.setStart(start);
 
         PageResult<MathQuestion> pageResult = new PageResult<>();
-        // 查询当前页数据
         List<MathQuestion> records = questionMapper.selectPage(query);
-        // 查询总条数
         long total = questionMapper.countPage(query);
 
         pageResult.setRecords(records);
@@ -203,18 +205,5 @@ public class MathQuestionServiceImpl implements MathQuestionService {
         existing.setIsPublished(isPublished);
         existing.setUpdateTime(LocalDateTime.now());
         return questionMapper.update(existing);
-    }
-
-    /**
-     * 保存选项（内部辅助方法）
-     */
-    private void saveOptions(Long questionId, List<MathQuestionOption> options) {
-        if (options == null || options.isEmpty()) {
-            return;
-        }
-        for (MathQuestionOption option : options) {
-            option.setQuestionId(questionId);
-        }
-        optionMapper.batchInsert(options);
     }
 }

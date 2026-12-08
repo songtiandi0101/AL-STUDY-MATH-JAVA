@@ -1,10 +1,12 @@
 package com.math.alstudymathjava.system.controller;
 
-
 import com.math.alstudymathjava.system.entity.math.MathQuestion;
+import com.math.alstudymathjava.system.entity.math.MathQuestionAnalysis;
 import com.math.alstudymathjava.system.entity.user.PageResult;
 import com.math.alstudymathjava.system.service.MathQuestionService;
 import jakarta.annotation.Resource;
+import lombok.Data;
+import lombok.EqualsAndHashCode;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -17,22 +19,45 @@ public class MathQuestionController {
     private MathQuestionService mathQuestionService;
 
     /**
-     * 新增题目（包含选项和知识点关联）
+     * 接收前端传参的内部 DTO
+     * 继承 MathQuestion 以包含主表字段（如 content, options, kpIds 等）
+     * 同时包含解析表字段（answer, analysis, hints）
+     */
+    @Data
+    @EqualsAndHashCode(callSuper = true)
+    public static class QuestionDTO extends MathQuestion {
+        private String answer;
+        private String analysis;
+        private String hints; // 前端传过来的思路 JSON 字符串
+    }
+
+    /**
+     * 新增题目（包含题干、选项、解析和知识点关联）
      */
     @PostMapping("/add")
-    public String add(@RequestBody MathQuestion mathQuestion) {
+    public String add(@RequestBody QuestionDTO dto) {
         try {
+            // 1. 组装主表实体
+            MathQuestion mathQuestion = new MathQuestion();
+            // 使用 Spring BeanUtils 或者 Hutool 的 BeanUtil 拷贝同名属性
+            org.springframework.beans.BeanUtils.copyProperties(dto, mathQuestion);
 
-            int rows = mathQuestionService.addQuestion(mathQuestion);
+            // 2. 组装解析表实体
+            MathQuestionAnalysis analysis = new MathQuestionAnalysis();
+            analysis.setAnswer(dto.getAnswer());
+            analysis.setAnalysis(dto.getAnalysis());
+            analysis.setHints(dto.getHints());
+
+            int rows = mathQuestionService.addQuestion(mathQuestion, analysis);
             return rows > 0 ? "success" : "fail";
         } catch (RuntimeException e) {
-            // 返回错误信息给前端
             return e.getMessage();
         }
     }
 
     /**
-     * 根据ID查询题目详情（包含选项和知识点详细信息）
+     * 根据ID查询题目详情（包含选项、解析和知识点详细信息）
+     * 注意：返回的 MathQuestion 对象中已经内置了 questionAnalysis 字段
      */
     @GetMapping("/get/{id}")
     public MathQuestion getById(@PathVariable("id") Long id) {
@@ -40,14 +65,28 @@ public class MathQuestionController {
     }
 
     /**
-     * 更新题目（包含选项和知识点关联的覆盖更新）
+     * 更新题目（包含题干、选项、解析的覆盖更新）
      */
     @PutMapping("/update")
-    public String update(@RequestBody MathQuestion mathQuestion) {
+    public String update(@RequestBody QuestionDTO dto) {
         try {
-            System.out.println(mathQuestion.getKpIds());
-            int rows = mathQuestionService.updateQuestion(mathQuestion);
+            if (dto.getId() == null) {
+                return "题目ID不能为空";
+            }
 
+            // 1. 组装主表实体
+            MathQuestion mathQuestion = new MathQuestion();
+            org.springframework.beans.BeanUtils.copyProperties(dto, mathQuestion);
+
+            // 2. 组装解析表实体
+            MathQuestionAnalysis analysis = new MathQuestionAnalysis();
+            analysis.setQuestionId(dto.getId());
+            analysis.setAnswer(dto.getAnswer());
+            analysis.setAnalysis(dto.getAnalysis());
+            analysis.setHints(dto.getHints());
+
+            // 调用 Service 更新两张表
+            int rows = mathQuestionService.updateQuestion(mathQuestion, analysis);
             return rows > 0 ? "success" : "fail";
         } catch (RuntimeException e) {
             return e.getMessage();
@@ -55,12 +94,16 @@ public class MathQuestionController {
     }
 
     /**
-     * 物理删除题目（级联删除选项和知识点关联）
+     * 物理删除题目（级联删除解析和知识点关联）
      */
     @DeleteMapping("/delete/{id}")
     public String delete(@PathVariable("id") Long id) {
-        int rows = mathQuestionService.deleteQuestion(id);
-        return rows > 0 ? "success" : "fail";
+        try {
+            int rows = mathQuestionService.deleteQuestion(id);
+            return rows > 0 ? "success" : "fail";
+        } catch (RuntimeException e) {
+            return e.getMessage();
+        }
     }
 
     /**
@@ -94,7 +137,6 @@ public class MathQuestionController {
             int rows = mathQuestionService.updatePublishStatus(id, isPublished);
             return rows > 0 ? "success" : "fail";
         } catch (RuntimeException e) {
-            // 题目不存在时 Service 会抛异常，把提示返回前端
             return e.getMessage();
         }
     }

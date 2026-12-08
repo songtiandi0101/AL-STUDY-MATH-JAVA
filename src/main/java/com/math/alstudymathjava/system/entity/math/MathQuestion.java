@@ -5,7 +5,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 /**
- * 数学题目实体类
+ * 数学题目实体类 (主表)
  */
 @Data
 public class MathQuestion {
@@ -45,14 +45,10 @@ public class MathQuestion {
     private String content;
 
     /**
-     * 标准答案
+     * 选项数据 (JSON数组字符串)
+     * 例如: [{"label":"A","content":"内容1","isCorrect":0}, {"label":"B","content":"内容2","isCorrect":1}]
      */
-    private String answer;
-
-    /**
-     * 答案解析步骤
-     */
-    private String analysis;
+    private String options;
 
     /**
      * 题目来源
@@ -74,28 +70,12 @@ public class MathQuestion {
      */
     private LocalDateTime updateTime;
 
-    // ========== 新增分页参数（MyBatis分页用，数据库无对应字段）==========
-    /**
-     * 当前页码
-     */
+    // ========== 分页参数（数据库无对应字段）==========
     private Integer pageNum;
-
-    /**
-     * 每页显示条数
-     */
     private Integer pageSize;
-
-    /**
-     * limit起始偏移量，(pageNum-1)*pageSize，数据库无此字段
-     */
     private Integer start;
 
-    // ========== ⭐ 新增：关联数据列表（数据库无对应字段，用于连表查询或组装回显）==========
-
-    /**
-     * 题目包含的选项列表（针对选择题）
-     */
-    private List<MathQuestionOption> options;
+    // ========== 关联数据列表（数据库无对应字段，用于连表查询或组装回显）==========
 
     /**
      * 题目关联的知识点ID列表
@@ -106,4 +86,9 @@ public class MathQuestion {
      * 题目关联的知识点详细信息列表（用于查询回显）
      */
     private List<MathKnowledgePoint> knowledgePoints;
+
+    /**
+     * 题目解析信息 (用于连表查询回显，或者在 Service 层组装)
+     */
+    private MathQuestionAnalysis questionAnalysis;
 }

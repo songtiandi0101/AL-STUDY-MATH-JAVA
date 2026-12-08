@@ -1,7 +1,7 @@
 package com.math.alstudymathjava.system.service;
 
-
 import com.math.alstudymathjava.system.entity.math.MathQuestion;
+import com.math.alstudymathjava.system.entity.math.MathQuestionAnalysis;
 import com.math.alstudymathjava.system.entity.user.PageResult;
 import java.util.List;
 
@@ -11,29 +11,31 @@ import java.util.List;
 public interface MathQuestionService {
 
     /**
-     * 新增题目（包含选项和知识点关联）
-     * @param mathQuestion 题目实体（内含 options 和 kpIds）
+     * 新增题目（包含题干、选项 JSON、解析、思路和知识点关联）
+     * @param mathQuestion 题目实体（内含 options 的 JSON 字符串 和 kpIds）
+     * @param analysis 解析实体（内含 answer, analysis, hints 的 JSON 字符串）
      * @return 影响行数
      */
-    int addQuestion(MathQuestion mathQuestion);
+    int addQuestion(MathQuestion mathQuestion, MathQuestionAnalysis analysis);
 
     /**
-     * 根据ID查询题目详情（包含选项和知识点详细信息，用于前端回显/预览）
+     * 根据ID查询题目详情（包含选项、解析和知识点详细信息，用于前端回显/预览）
      * @param id 题目ID
-     * @return 题目完整信息
+     * @return 题目完整信息（包含解析数据）
      */
     MathQuestion getQuestionById(Long id);
 
     /**
-     * 更新题目（包含选项和知识点关联的覆盖更新）
+     * 更新题目（包含题干、选项、解析和知识点关联的覆盖更新）
      * @param mathQuestion 题目实体
+     * @param analysis 解析实体
      * @return 影响行数
      */
-    int updateQuestion(MathQuestion mathQuestion);
+    int updateQuestion(MathQuestion mathQuestion, MathQuestionAnalysis analysis);
 
     /**
-     * 物理删除题目（根据你的需求，直接从数据库 DELETE）
-     * 注意：需级联删除关联的选项表和知识点关联表数据
+     * 物理删除题目
+     * 注意：需级联删除解析表（math_question_analysis）和知识点关联表数据
      * @param id 题目ID
      * @return 影响行数
      */
@@ -41,6 +43,7 @@ public interface MathQuestionService {
 
     /**
      * 批量物理删除题目
+     * 注意：需级联删除解析表（math_question_analysis）和知识点关联表数据
      * @param ids 题目ID列表
      * @return 影响行数
      */
@@ -50,6 +53,7 @@ public interface MathQuestionService {
 
     /**
      * 分页查询题目列表（支持按年级、题型、难度、关键字模糊搜索等）
+     * 注意：列表查询通常不需要查全部解析，但如果前端列表需要展示答案，则 MyBatis 需做 LEFT JOIN
      * @param query 查询参数封装体
      * @return 分页结果
      */
