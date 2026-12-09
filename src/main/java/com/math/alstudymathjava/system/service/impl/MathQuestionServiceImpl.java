@@ -1,5 +1,7 @@
 package com.math.alstudymathjava.system.service.impl;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.math.alstudymathjava.system.entity.dto.QuestionImportDTO;
 import com.math.alstudymathjava.system.entity.math.MathKnowledgePoint;
 import com.math.alstudymathjava.system.entity.math.MathQuestion;
 import com.math.alstudymathjava.system.entity.math.MathQuestionAnalysis;
@@ -205,5 +207,67 @@ public class MathQuestionServiceImpl implements MathQuestionService {
         existing.setIsPublished(isPublished);
         existing.setUpdateTime(LocalDateTime.now());
         return questionMapper.update(existing);
+    }
+
+    // 注入 ObjectMapper 用于转换 JSON
+    @Resource
+    private ObjectMapper objectMapper;
+
+    /**
+     * 【新增】AI 智能导入实现
+     */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public int importAiQuestion(QuestionImportDTO dto) {
+        if (dto == null || dto.getContent() == null) {
+            throw new IllegalArgumentException("导入的题目信息不能为空");
+        }
+
+        LocalDateTime now = LocalDateTime.now();
+
+        // 1. 组装主表实体 (MathQuestion)
+        MathQuestion mathQuestion = new MathQuestion();
+        mathQuestion.setQuestionType(dto.getQuestionType());
+        mathQuestion.setGrade(dto.getGrade());
+        mathQuestion.setDifficulty(dto.getDifficulty());
+        mathQuestion.setContent(dto.getContent());
+        mathQuestion.setSource(dto.getSource());
+        mathQuestion.setIsPublished(dto.getIsPublished() != null ? dto.getIsPublished() : 0);
+        mathQuestion.setHasImage(0);
+        mathQuestion.setImagePath("");
+        mathQuestion.setCreateTime(now);
+        mathQuestion.setUpdateTime(now);
+
+        // 将 List 序列化为 JSON 字符串
+        mathQuestion.setOptions(toJsonString(dto.getOptions()));
+
+        // 2. 插入主表
+        int rows = questionMapper.insert(mathQuestion);
+
+        // 3. 组装并插入解析表 (MathQuestionAnalysis)
+        MathQuestionAnalysis analysis = new MathQuestionAnalysis();
+        analysis.setQuestionId(mathQuestion.getId()); // 获取自增主键
+        analysis.setAnswer(dto.getAnswer());
+        analysis.setAnalysis(dto.getAnalysis());
+        analysis.setHints(toJsonString(dto.getHints()));
+        analysis.setCreateTime(now);
+        analysis.setUpdateTime(now);
+
+        analysisMapper.insert(analysis);
+
+        return rows;
+    }
+
+    /**
+     * 辅助方法：安全地将对象转为 JSON 字符串
+     */
+    private String toJsonString(Object obj) {
+        if (obj == null) return "[]";
+        try {
+            return objectMapper.writeValueAsString(obj);
+        } catch (Exception e) {
+            e.printStackTrace();
+            return "[]";
+        }
     }
 }

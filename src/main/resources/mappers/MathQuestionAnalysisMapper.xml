@@ -62,7 +62,7 @@
 
     <!-- 根据题目ID删除解析 -->
     <delete id="deleteById">
-        DELETE FROM math_question_analysis WHERE question_id = #{questionId}
+        DELETE FROM math_question_analysis WHERE question_id = #{id}
     </delete>
 
 </mapper>

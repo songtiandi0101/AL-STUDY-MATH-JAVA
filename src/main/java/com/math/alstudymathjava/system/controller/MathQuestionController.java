@@ -1,9 +1,11 @@
 package com.math.alstudymathjava.system.controller;
 
+import com.math.alstudymathjava.system.entity.dto.QuestionImportDTO;
 import com.math.alstudymathjava.system.entity.math.MathQuestion;
 import com.math.alstudymathjava.system.entity.math.MathQuestionAnalysis;
 import com.math.alstudymathjava.system.entity.user.PageResult;
 import com.math.alstudymathjava.system.service.MathQuestionService;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.annotation.Resource;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
@@ -14,6 +16,9 @@ import java.util.List;
 @RestController
 @RequestMapping("/questions/question")
 public class MathQuestionController {
+
+    @Resource
+    private ObjectMapper objectMapper;
 
     @Resource
     private MathQuestionService mathQuestionService;
@@ -140,4 +145,19 @@ public class MathQuestionController {
             return e.getMessage();
         }
     }
+
+    /**
+     * 【AI 导入专属接口】极简版
+     */
+    @PostMapping("/ai-import")
+    public String aiImport(@RequestBody QuestionImportDTO dto) {
+        try {
+            int rows = mathQuestionService.importAiQuestion(dto);
+            return rows > 0 ? "success" : "fail";
+        } catch (Exception e) {
+            e.printStackTrace();
+            return "导入失败: " + e.getMessage();
+        }
+    }
+
 }

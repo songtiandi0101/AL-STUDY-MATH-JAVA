@@ -1,5 +1,6 @@
 package com.math.alstudymathjava.system.service;
 
+import com.math.alstudymathjava.system.entity.dto.QuestionImportDTO;
 import com.math.alstudymathjava.system.entity.math.MathQuestion;
 import com.math.alstudymathjava.system.entity.math.MathQuestionAnalysis;
 import com.math.alstudymathjava.system.entity.user.PageResult;
@@ -66,4 +67,11 @@ public interface MathQuestionService {
      * @return 影响行数
      */
     int updatePublishStatus(Long id, Integer isPublished);
+
+    /**
+     * 【新增】AI 智能导入题目
+     * @param dto 前端传来的结构化数据
+     * @return 影响行数
+     */
+    int importAiQuestion(QuestionImportDTO dto);
 }
